@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * Vendor the NSCB conversion engine (`nscb_rust`) into the app.
  *
@@ -118,7 +118,7 @@ const RUN_ARGV = `
 /// Run the CLI in-process from a raw argument vector (used by the iOS bridge).
 ///
 /// Returns \`Err\` instead of terminating the process so the host app stays alive.
-pub fn run_argv(argv: Vec<String>) -> Result<()> {
+pub fn run_argv(argv: Vec<String>) -> crate::error::Result<()> {
     use clap::Parser;
 
     let mut full: Vec<String> = Vec::with_capacity(argv.len() + 1);
