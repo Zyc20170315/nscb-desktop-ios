@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Interface localisation for NSCB Desktop (iOS + desktop).
  *
  * The app ships a Chinese UI next to the original English one. Instead of

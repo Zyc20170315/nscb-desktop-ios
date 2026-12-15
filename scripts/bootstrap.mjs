@@ -80,8 +80,26 @@ async function main() {
     cpSync(overlay, root, { recursive: true, force: true });
     log('applied iOS overlay');
 
+    // A UTF-8 BOM makes Vite's JSON/PostCSS config loader and some Tauri tools fail.
+    for (const relative of [
+        'package.json',
+        'src-tauri/tauri.conf.json',
+        'src-tauri/capabilities/default.json',
+    ]) {
+        stripBom(path.join(root, relative));
+    }
+
     patchAppTsx();
     log('done');
+}
+
+function stripBom(file) {
+    if (!existsSync(file)) return;
+    const bytes = readFileSync(file);
+    if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+        writeFileSync(file, bytes.subarray(3));
+        log(`stripped BOM from ${path.relative(root, file)}`);
+    }
 }
 
 /** Route the default output directory through the platform helper. */
