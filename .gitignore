@@ -1,4 +1,4 @@
-# 生成物（由 scripts/bootstrap.mjs 从上游固定 commit 拉取）
+﻿# 生成物（由 scripts/bootstrap.mjs 从上游固定 commit 拉取）
 /.upstream/
 /.engine/
 /ui/
@@ -16,6 +16,5 @@
 /node_modules/
 /dist/
 /dist-ipa/
-/package-lock.json
 *.ipa
 .DS_Store

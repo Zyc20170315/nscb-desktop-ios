@@ -52,7 +52,7 @@ jobs:
         run: node scripts/patch-nscb.mjs
 
       - name: Install npm dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
 
       - name: Type-check frontend
         run: npx tsc --noEmit
@@ -78,7 +78,9 @@ jobs:
           unzip -p dist-ipa/NSCB-Desktop-iOS-unsigned.ipa Payload/*.app/Info.plist > /tmp/Info.plist || true
           plutil -p /tmp/Info.plist 2>/dev/null | head -n 40 || true
           echo "--- codesign (expected: not signed) ---"
-          codesign -dv "Payload/NSCB Desktop.app" 2>&1 || true
+          rm -rf /tmp/ipa-check && mkdir -p /tmp/ipa-check
+          unzip -q dist-ipa/NSCB-Desktop-iOS-unsigned.ipa -d /tmp/ipa-check
+          codesign -dv /tmp/ipa-check/Payload/*.app 2>&1 || true
 
       - uses: actions/upload-artifact@v4
         with:
@@ -95,7 +97,7 @@ jobs:
           body: |
             NSCB Desktop 的 iOS 移植版（arm64 真机，未签名 IPA）。
 
-            - 构建：GitHub Actions `macos-14` + `tauri ios build --no-sign`
+            - 构建：GitHub Actions + `tauri ios build --no-sign`
             - 安装：Sideloadly / AltStore / iOS App Signer 等工具重签名后安装
             - 语言：设置页可切换 中文 / English
             - 文件：应用 Documents 目录在「文件」App 中可见，转换结果输出到 `NSCB` 文件夹
