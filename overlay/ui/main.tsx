@@ -5,7 +5,7 @@ import './App.css';
 import './ios.css';
 import { prefetchEnvironment } from './lib/api';
 import { initI18n } from './lib/i18n';
-import { installFilesPage } from './lib/appFiles';
+import { installFilesButton } from './lib/appFiles';
 import { installGlobalErrorLogging, installLogButton, log, showBlankScreenReport } from './lib/logger';
 import { ErrorBoundary } from './lib/ErrorBoundary';
 
@@ -69,20 +69,13 @@ async function main(): Promise<void> {
         .then(() => log('INFO', 'boot: i18n ready'))
         .catch((error) => log('ERROR', `boot: i18n failed: ${String(error)}`));
 
-    // Add the in-app file manager entry to the sidebar once React has mounted.
-    const mountFilesNav = (attempt = 0): void => {
-        try {
-            installFilesPage();
-        } catch (error) {
-            log('ERROR', `boot: installFilesPage failed: ${String(error)}`);
-        }
-        if (!document.querySelector('[data-nscb-files-nav]') && attempt < 40) {
-            window.setTimeout(() => mountFilesNav(attempt + 1), 250);
-        } else if (attempt === 0) {
-            log('INFO', 'boot: files nav installed');
-        }
-    };
-    mountFilesNav();
+    // In-app file manager entry (body-level, never touches React DOM).
+    try {
+        installFilesButton();
+        log('INFO', 'boot: files button installed');
+    } catch (error) {
+        log('ERROR', `boot: installFilesButton failed: ${String(error)}`);
+    }
 
     // Watchdog: if React never produced DOM the user only sees a blank screen.
     // Surface the log + viewport facts directly on screen instead.

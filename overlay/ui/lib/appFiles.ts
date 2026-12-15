@@ -77,34 +77,40 @@ function iconFor(name: string, isDirectory: boolean): string {
     return '📄';
 }
 
-let installed = false;
+let buttonInstalled = false;
 
-export function installFilesPage(): void {
-    if (installed) return;
+/**
+ * Floating "文件 / Files" entry.
+ *
+ * Deliberately body-level: appending a nav item inside React's `.sidebar-nav`
+ * made React and the mutation observer fight over the same container, which
+ * froze the WebView after the key import step.
+ */
+export function installFilesButton(): void {
+    if (buttonInstalled || document.getElementById('nscb-files-button')) return;
+    buttonInstalled = true;
 
-    const nav = document.querySelector('.sidebar-nav');
-    if (!nav) return;
-    if (nav.querySelector('[data-nscb-files-nav]')) {
-        installed = true;
-        return;
+    ensureStyle();
+
+    const styleId = 'nscb-files-button-style';
+    if (!document.getElementById(styleId)) {
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = `
+#nscb-files-button{position:fixed;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:10040;
+  background:rgba(23,28,40,.92);color:#8b949e;border:1px solid #2d3646;border-radius:999px;
+  padding:6px 12px;font:12px/1 inherit;letter-spacing:.02em}
+`;
+        document.head.appendChild(style);
     }
 
-    const item = document.createElement('div');
-    item.className = 'nav-item';
-    item.setAttribute('data-nscb-files-nav', '1');
-    item.innerHTML = `
-        <span class="nav-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path>
-            </svg>
-        </span>
-        <span class="nav-label">Files</span>`;
-    item.addEventListener('click', () => {
+    const button = document.createElement('button');
+    button.id = 'nscb-files-button';
+    button.textContent = '文件 / Files';
+    button.addEventListener('click', () => {
         void openFilesPanel();
     });
-    nav.appendChild(item);
-    installed = true;
+    document.body.appendChild(button);
 }
 
 let overlay: HTMLElement | null = null;

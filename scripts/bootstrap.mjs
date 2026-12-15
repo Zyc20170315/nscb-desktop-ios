@@ -249,6 +249,23 @@ function patchAppTsx() {
     const visitedPagesRef = useRef<Set<string>>(new Set(['compress']));`,
         );
     }
+
+    // 6) Language selector, rendered by React inside the upstream settings page.
+    //    (DOM injection into .settings-grid caused an infinite re-append loop.)
+    if (!source.includes("from './lib/LanguageSetting'")) {
+        if (!source.includes(apiImport)) {
+            throw new Error('ui/App.tsx: api import anchor not found');
+        }
+        source = source.replace(
+            apiImport,
+            `${apiImport}\nimport { LanguageSetting } from './lib/LanguageSetting';`,
+        );
+    }
+
+    const gridNeedle = '            <div className="settings-grid">';
+    if (source.split(gridNeedle).length - 1 === 1 && !source.includes('<LanguageSetting />')) {
+        source = source.replace(gridNeedle, `${gridNeedle}\n                <LanguageSetting />`);
+    }
     if (source === before) {
         log('ui/App.tsx already patched');
         return;

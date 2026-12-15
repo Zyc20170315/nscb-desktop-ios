@@ -505,8 +505,11 @@ let iosDetected = false;
  * The iOS build links the engine in-process, so the desktop-only "backend
  * binary" management row (update / manual import) makes no sense there.
  */
+let platformAdjusted = false;
+
 function ensurePlatformAdjustments(): void {
-    if (!iosDetected) return;
+    if (!iosDetected || platformAdjusted) return;
+    platformAdjusted = true;
     document.querySelectorAll('.settings-row').forEach((row) => {
         const heading = row.querySelector('h4');
         if (!heading) return;
@@ -515,41 +518,6 @@ function ensurePlatformAdjustments(): void {
             (row as HTMLElement).style.display = 'none';
         }
     });
-}
-
-function ensureLanguageSection(): void {
-    ensurePlatformAdjustments();
-    const grid = document.querySelector('.settings-grid');
-    if (!grid) return;
-    if (grid.querySelector('[data-i18n-lang]')) return;
-
-    const section = document.createElement('div');
-    section.className = 'settings-section';
-    section.setAttribute('data-i18n-lang', '1');
-    section.innerHTML = [
-        '<h3 class="settings-section-title">Language</h3>',
-        '<div class="settings-row">',
-        '  <div class="settings-row-label">',
-        '    <h4>App Language</h4>',
-        '    <p data-i18n-skip>中文 / English — 切换后立即生效，No restart needed.</p>',
-        '  </div>',
-        '  <div class="settings-row-control">',
-        '    <select class="lang-select" data-i18n-skip>',
-        '      <option value="zh">中文（简体）</option>',
-        '      <option value="en">English</option>',
-        '    </select>',
-        '  </div>',
-        '</div>',
-    ].join('\n');
-
-    const select = section.querySelector('select') as HTMLSelectElement;
-    select.value = currentLang;
-    select.addEventListener('change', () => {
-        void setLanguage(select.value as Language);
-    });
-
-    grid.appendChild(section);
-    walk(section);
 }
 
 function startObserver(): void {
@@ -565,7 +533,6 @@ function startObserver(): void {
                 mutation.addedNodes.forEach((node) => {
                     if (currentLang === 'zh') walk(node);
                 });
-                ensureLanguageSection();
             } else if (mutation.type === 'attributes') {
                 translateAttributes(mutation.target as Element);
             }
@@ -627,14 +594,21 @@ export async function initI18n(): Promise<void> {
     currentLang = detectLanguage(saved);
     startObserver();
     retranslateAll();
-    ensureLanguageSection();
 
     // React mounts asynchronously; re-run a couple of times to catch the
     // first paint (loading screen, setup page, sidebar, hidden pages).
     for (const delay of [150, 800]) {
         window.setTimeout(() => {
             retranslateAll();
-            ensureLanguageSection();
         }, delay);
     }
+
+    // Desktop-only settings row (backend update/import) is meaningless on iOS.
+    window.setTimeout(() => {
+        try {
+            ensurePlatformAdjustments();
+        } catch {
+            // never let cosmetic adjustments throw
+        }
+    }, 1500);
 }
