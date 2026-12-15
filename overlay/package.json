@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "nscb-desktop-ios",
   "version": "2.7.3",
   "description": "NSCB Desktop iOS port - Nintendo Switch file operations on iPhone/iPad",
@@ -25,7 +25,7 @@
   ],
   "license": "ISC",
   "devDependencies": {
-    "@tauri-apps/cli": "2.10.0",
+    "@tauri-apps/cli": "2.13.1",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.4",
