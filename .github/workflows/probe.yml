@@ -2,11 +2,19 @@ name: Probe runners
 on:
   workflow_dispatch:
 jobs:
-  ubuntu:
-    runs-on: ubuntu-latest
+  macos13:
+    runs-on: macos-13
     steps:
-      - run: echo "ubuntu ok"; uname -a
-  macos:
+      - run: sw_vers; xcodebuild -version
+  macos14:
     runs-on: macos-14
     steps:
-      - run: echo "macos ok"; sw_vers; xcodebuild -version
+      - run: sw_vers; xcodebuild -version
+  macos15:
+    runs-on: macos-15
+    steps:
+      - run: sw_vers; xcodebuild -version
+  macoslatest:
+    runs-on: macos-latest
+    steps:
+      - run: sw_vers; xcodebuild -version
