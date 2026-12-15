@@ -14,6 +14,36 @@ mod ios_backend;
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
+/// Mobile document pickers return `file://` URIs (percent-encoded); the engine
+/// and the filesystem APIs need a plain path. Keep it defensive on the Rust side
+/// as well so every command accepts either form.
+fn normalize_file_url(value: String) -> String {
+    if !value.starts_with("file://") {
+        return value;
+    }
+
+    let rest = value.trim_start_matches("file://");
+    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+    let bytes = rest.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut index = 0usize;
+
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[index + 1..index + 3]).unwrap_or("");
+            if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                out.push(byte);
+                index += 3;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn nscb_binary_name() -> &'static str {
     if cfg!(target_os = "windows") {
         "nscb_rust.exe"
@@ -113,7 +143,8 @@ fn import_keys(app: tauri::AppHandle, src_path: String) -> Result<(), String> {
     let tools_dir = app_tools_dir(&app)?;
 
     let dst_prod = tools_dir.join("prod.keys");
-    std::fs::copy(&src_path, &dst_prod).map_err(|e| format!("Failed to copy prod.keys: {e}"))?;
+    let source = normalize_file_url(src_path);
+    std::fs::copy(&source, &dst_prod).map_err(|e| format!("Failed to copy prod.keys: {e}"))?;
     Ok(())
 }
 
@@ -155,7 +186,7 @@ fn import_nscb_binary(app: tauri::AppHandle, src_path: String) -> Result<(), Str
 
     #[cfg(not(target_os = "ios"))]
     {
-        let src = std::path::PathBuf::from(&src_path);
+        let src = std::path::PathBuf::from(&normalize_file_url(src_path.clone()));
         if !src.exists() {
             return Err("Selected file does not exist".to_string());
         }
@@ -186,7 +217,7 @@ fn import_nscb_binary(app: tauri::AppHandle, src_path: String) -> Result<(), Str
 fn run_nscb(app: tauri::AppHandle, operation: String, args: Vec<String>) -> Result<(), String> {
     #[cfg(target_os = "ios")]
     {
-        return ios_backend::run(app, operation, args);
+        return ios_backend::run(app, operation, args.into_iter().map(normalize_file_url).collect());
     }
 
     #[cfg(not(target_os = "ios"))]
@@ -375,6 +406,7 @@ fn download_backend(app: tauri::AppHandle, url: String) -> Result<(), String> {
 #[tauri::command]
 fn create_verify_filelist(app: tauri::AppHandle, target_path: String) -> Result<String, String> {
     let tools_dir = app_tools_dir(&app)?;
+    let target_path = normalize_file_url(target_path);
     let stem = std::path::Path::new(&target_path)
         .file_stem()
         .and_then(|s| s.to_str())
@@ -398,7 +430,7 @@ fn create_verify_filelist(app: tauri::AppHandle, target_path: String) -> Result<
 
 #[tauri::command]
 fn read_file_text(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {e}"))
+    std::fs::read_to_string(&normalize_file_url(path)).map_err(|e| format!("Failed to read file: {e}"))
 }
 
 #[tauri::command]
@@ -455,6 +487,7 @@ struct DirEntryInfo {
     name: String,
     is_directory: bool,
     path: String,
+    size: u64,
 }
 
 #[tauri::command]
@@ -465,10 +498,12 @@ fn list_dir(path: String) -> Result<Vec<DirEntryInfo>, String> {
         let entry_path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         let is_directory = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+        let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
         out.push(DirEntryInfo {
             name,
             is_directory,
             path: entry_path.to_string_lossy().into_owned(),
+            size,
         });
     }
     Ok(out)
@@ -481,6 +516,25 @@ fn get_documents_dir(app: tauri::AppHandle) -> Result<String, String> {
         .document_dir()
         .map_err(|e| format!("Failed to resolve documents dir: {e}"))?;
     std::fs::create_dir_all(&dir).ok();
+
+    // The conversion output folder and a short readme make the app usable even
+    // when the Files app does not expose the app container (unsigned/sideloaded
+    // signing setups behave differently here).
+    let nscb = dir.join("NSCB");
+    std::fs::create_dir_all(&nscb).ok();
+
+    let readme = dir.join("README.txt");
+    if !readme.exists() {
+        let _ = std::fs::write(
+            &readme,
+            "NSCB Desktop 文件目录\n\n\
+             - NSCB/：转换输出（压缩、解压、合并、拆分等）默认写在这里\n\
+             - 导入：点侧边栏「文件 / Files」页里的「导入文件 / Import」，或用操作页的拖入区域选择文件\n\
+             - 导出：在「文件」页里对文件点「导出 / Export」，选择「文件」App 中的保存位置\n\n\
+             提示：游戏文件（NSP/XCI/NSZ/XCZ）体积较大，建议转换前确认设备剩余空间。\n",
+        );
+    }
+
     Ok(dir.to_string_lossy().into_owned())
 }
 
@@ -489,6 +543,31 @@ fn ensure_dir(path: String) -> Result<(), String> {
     std::fs::create_dir_all(&path).map_err(|e| format!("Failed to create directory: {e}"))
 }
 
+#[tauri::command]
+fn copy_file(source: String, destination: String) -> Result<(), String> {
+    let source = normalize_file_url(source);
+    let destination = normalize_file_url(destination);
+
+    if let Some(parent) = std::path::Path::new(&destination).parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+
+    std::fs::copy(&source, &destination)
+        .map(|_| ())
+        .map_err(|e| format!("Failed to copy file: {e}"))
+}
+
+#[tauri::command]
+fn remove_path(path: String) -> Result<(), String> {
+    let path = normalize_file_url(path);
+    let target = std::path::Path::new(&path);
+    let result = if target.is_dir() {
+        std::fs::remove_dir_all(target)
+    } else {
+        std::fs::remove_file(target)
+    };
+    result.map_err(|e| format!("Failed to remove: {e}"))
+}
 #[tauri::command]
 fn path_exists(path: String) -> bool {
     std::path::Path::new(&path).exists()
@@ -564,7 +643,9 @@ pub fn run() {
             get_documents_dir,
             ensure_dir,
             path_exists,
-            list_dir
+            list_dir,
+            copy_file,
+            remove_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

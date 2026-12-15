@@ -51,7 +51,8 @@ export async function importKeys(): Promise<{ ok: boolean; error?: string }> {
     });
     if (!selected) return { ok: false };
 
-    const srcFile = selected as string;
+    // The picker returns a file:// URI on iOS; Rust needs a plain path.
+    const srcFile = normalizeFilePath(selected as string);
     try {
         await invoke('import_keys', { srcPath: srcFile });
         return { ok: true };
@@ -67,7 +68,7 @@ export async function importBackend(): Promise<{ ok: boolean; error?: string }> 
     });
     if (!selected) return { ok: false };
 
-    const srcFile = selected as string;
+    const srcFile = normalizeFilePath(selected as string);
     try {
         await invoke('import_nscb_binary', { srcPath: srcFile });
         return { ok: true };
@@ -90,7 +91,7 @@ export async function selectFiles(filters?: FileFilter[]): Promise<string[]> {
         ],
     });
     if (!result) return [];
-    return result as string[];
+    return (result as string[]).map(normalizeFilePath);
 }
 
 export async function selectOutputDir(): Promise<string | null> {
@@ -109,6 +110,25 @@ export async function selectOutputDir(): Promise<string | null> {
 
 let cachedPlatform: string | null = null;
 let cachedDocumentsDir: string | null = null;
+
+/**
+ * iOS/Android document pickers hand back `file://` (or `content://`) URIs,
+ * while every Rust command (and the conversion engine) expects a plain
+ * filesystem path. Percent-decoding is required as well, otherwise files with
+ * spaces or non-ASCII characters silently fail to open.
+ */
+export function normalizeFilePath(value: string): string {
+    if (!value) return value;
+    if (value.startsWith('file://')) {
+        try {
+            const url = new URL(value);
+            return decodeURIComponent(url.pathname);
+        } catch {
+            return decodeURIComponent(value.replace(/^file:\/\/(localhost)?/, ''));
+        }
+    }
+    return value;
+}
 
 export async function isIos(): Promise<boolean> {
     if (!cachedPlatform) {
@@ -141,6 +161,14 @@ export async function getDocumentsDir(): Promise<string> {
 
 export async function ensureDir(path: string): Promise<void> {
     await invoke('ensure_dir', { path });
+}
+
+export async function copyFile(source: string, destination: string): Promise<void> {
+    await invoke('copy_file', { source, destination });
+}
+
+export async function removePath(path: string): Promise<void> {
+    await invoke('remove_path', { path });
 }
 
 /**
@@ -266,6 +294,7 @@ export interface DirEntryInfo {
     name: string;
     isDirectory: boolean;
     path: string;
+    size: number;
 }
 
 function joinPath(base: string, name: string): string {
@@ -284,6 +313,7 @@ export async function listDir(dirPath: string): Promise<DirEntryInfo[]> {
         name: e.name,
         isDirectory: e.isDirectory,
         path: joinPath(dirPath, e.name),
+        size: 0,
     }));
 }
 

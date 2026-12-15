@@ -1,4 +1,4 @@
-# NSCB Desktop · iOS 移植版
+﻿# NSCB Desktop · iOS 移植版
 
 把 [cxfcxf/nscb-desktop](https://github.com/cxfcxf/nscb-desktop)（Tauri v2 + React，桌面版 Switch 文件工具）完整移植到 **iOS 真机（arm64）**，并在 GitHub Actions 的 macOS 运行器上构建、交付**未签名 IPA**。
 
@@ -78,3 +78,12 @@ IPA 输出在 `src-tauri/gen/apple/build/arm64/`。
 ## 许可
 
 覆盖层沿用上游许可（MIT/ISC）；内联引擎 `nscb_rust` 版权归其作者所有。
+
+## iOS 文件读写（真机要点）
+
+iOS 的文档选择器返回的是 `file://` **URL**（且带百分号转义），而转换引擎按普通路径读写。应用层做了两层归一化（`ui/lib/api.ts::normalizeFilePath` + Rust `normalize_file_url`），密钥导入、游戏文件选择、引擎参数都会先转成真实路径。
+
+如果安装后「文件」App 里看不到本应用的目录（自签名/侧载的签名方式会影响这个行为），用应用内方案即可：
+
+- 侧边栏新增 **「文件 / Files」** 页：浏览应用沙盒、`导入文件`（系统选择器）、`新建文件夹`、`删除`、`导出`（系统保存面板，可存到「文件」App 或 iCloud）。
+- 转换输出默认写到 `Documents/NSCB`，首启动会同时生成 `Documents/README.txt` 说明。

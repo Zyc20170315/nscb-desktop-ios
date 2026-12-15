@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 /**
  * Vendor the NSCB conversion engine (`nscb_rust`) into the app.
  *

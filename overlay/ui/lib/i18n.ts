@@ -267,6 +267,18 @@ const EXACT: Record<string, string> = {
 
 /** Whole-node patterns for strings that contain runtime values. */
 const RULES: Array<[RegExp, string]> = [
+    // Errors surfaced by the Rust command layer. Matched first so the fragment
+    // translator cannot mangle English error text (" or " -> "，或").
+    [/^Failed to copy keys: Failed to copy prod\.keys: No such file or directory \(os error 2\)$/, "导入密钥失败：找不到所选密钥文件（系统错误 2）"],
+    [/^Failed to copy keys: Failed to copy prod\.keys: (.*)$/, "导入密钥失败：无法写入密钥文件（$1）"],
+    [/^Failed to copy keys: (.*)$/, "导入密钥失败：$1"],
+    [/^Failed to import backend: (.*)$/, "导入后端失败：$1"],
+    [/^Failed to create verify filelist: (.*)$/, "创建校验清单失败：$1"],
+    [/^Failed to start nscb_rust: (.*)$/, "启动转换引擎失败：$1"],
+    [/^Failed to read file: (.*)$/, "读取文件失败：$1"],
+    [/^Selected file does not exist$/, "所选文件不存在"],
+    [/^Please select an nscb_rust backend binary$/, "请选择 nscb_rust 后端程序"],
+    [/^Download failed: (.*)$/, "下载失败：$1"],
     [/^Installed: (.+)$/, "已安装：$1"],
     [/^Merging: (.+)$/, "合并中：$1"],
     [/^Completed with exit code: (-?\d+)$/, "已完成，退出码：$1"],
@@ -384,6 +396,9 @@ const SKIP_SELECTOR = [
     '.batch-game-name',
     '.batch-game-output',
     '.fname-preview',
+    '.nscb-files-name',
+    '.nscb-files-path',
+    '.nscb-files-status',
     'code',
     'pre',
     'textarea',
