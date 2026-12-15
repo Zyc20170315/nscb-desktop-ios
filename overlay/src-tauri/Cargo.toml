@@ -1,0 +1,37 @@
+[package]
+name = "nscb-desktop"
+version = "2.7.3"
+description = "NSCB Desktop for iOS - Nintendo Switch file operations"
+authors = []
+edition = "2021"
+
+[lib]
+name = "nscb_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+reqwest = { version = "0.12", features = ["blocking"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+# The NSCB conversion engine, vendored and linked in-process.
+# iOS forbids spawning child processes, so the desktop sidecar is replaced
+# by a direct call into the same Rust engine.
+nscb = { path = "vendor/nscb" }
+libc = "0.2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "z"
+strip = true

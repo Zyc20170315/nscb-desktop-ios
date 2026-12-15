@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Expose the app's Documents folder in the Files app so game files can be
+       dropped in and converted outputs can be moved out without a share sheet. -->
+  <key>UIFileSharingEnabled</key>
+  <true/>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <true/>
+  <key>UISupportsDocumentBrowser</key>
+  <false/>
+  <key>UIRequiresFullScreen</key>
+  <true/>
+  <key>UIViewControllerBasedStatusBarAppearance</key>
+  <true/>
+  <key>UISupportedInterfaceOrientations</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
+  <key>UISupportedInterfaceOrientations~ipad</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationPortraitUpsideDown</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
+  <key>UIApplicationSupportsIndirectInputEvents</key>
+  <true/>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>用于选择图片文件</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>用于访问本地网络中的文件服务</string>
+</dict>
+</plist>

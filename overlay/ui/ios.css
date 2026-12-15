@@ -1,0 +1,140 @@
+﻿/* ============================================================
+   iOS / narrow-screen layout (iPhone, iPad split view)
+   Loaded after App.css so it only overrides at narrow widths.
+   ============================================================ */
+@media (max-width: 900px) {
+  .app-shell {
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    box-sizing: border-box;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    border-right: none;
+    border-bottom: 1px solid var(--border-default);
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 6px;
+    gap: 0;
+  }
+
+  .sidebar-brand {
+    margin: 0 6px 0 0;
+    padding: 8px 4px;
+    flex: 0 0 auto;
+    gap: var(--space-sm);
+  }
+
+  .brand-text h1 {
+    font-size: 13px;
+  }
+
+  .brand-text span {
+    font-size: 10px;
+  }
+
+  .sidebar-nav {
+    flex-direction: row;
+    flex: 0 0 auto;
+    gap: 2px;
+    padding: 4px 0;
+  }
+
+  .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 60px;
+    padding: 7px 8px;
+    border-radius: var(--radius-sm);
+  }
+
+  .nav-label {
+    font-size: 11px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .nav-item.active::before {
+    display: none;
+  }
+
+  .sidebar-footer {
+    display: none;
+  }
+
+  .main-content {
+    padding: 12px 12px 28px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .page {
+    max-width: 100%;
+  }
+
+  .page-header {
+    gap: var(--space-md);
+  }
+
+  .page-header h2 {
+    font-size: 20px;
+  }
+
+  .options-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-grid {
+    gap: var(--space-md);
+  }
+
+  .settings-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .dir-picker-row {
+    flex-wrap: wrap;
+  }
+
+  .actions-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-primary);
+    padding-bottom: 8px;
+  }
+
+  .actions-bar .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .output-console {
+    max-height: 220px;
+  }
+
+  /* touch friendliness */
+  .btn, .nav-item, .card-tab-btn, .seg-btn, .toggle, .batch-game-row {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  input, select, textarea {
+    font-size: 16px; /* prevents iOS focus zoom */
+  }
+}
+

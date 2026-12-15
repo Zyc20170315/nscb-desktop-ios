@@ -1,0 +1,101 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    name: arm64 unsigned IPA (macOS runner)
+    runs-on: macos-14
+    timeout-minutes: 120
+    env:
+      CI: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Rust toolchain (iOS)
+        run: |
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          rustc --version
+          cargo --version
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: cargo-ios-v1-${{ runner.os }}
+          restore-keys: cargo-ios-v1-
+
+      - name: Install iOS tooling
+        run: |
+          brew install xcodegen
+          if ! command -v pod >/dev/null 2>&1; then
+            brew install cocoapods
+          fi
+
+      - name: Assemble source tree (upstream + overlay)
+        run: npm run bootstrap
+
+      - name: Vendor conversion engine
+        run: npm run vendor:nscb
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check frontend
+        run: npx tsc --noEmit
+
+      - name: Generate iOS project
+        run: npx tauri ios init --ci
+
+      - name: Apply app icon
+        run: node scripts/ios-icons.mjs
+
+      - name: Build unsigned IPA
+        run: npx tauri ios build --no-sign --ci --target aarch64-apple-ios
+
+      - name: Collect and inspect IPA
+        run: |
+          set -euo pipefail
+          IPA="$(find src-tauri/gen/apple -name '*.ipa' | head -n 1)"
+          echo "built: $IPA"
+          mkdir -p dist-ipa
+          cp "$IPA" dist-ipa/NSCB-Desktop-iOS-unsigned.ipa
+          ls -l dist-ipa
+          unzip -l dist-ipa/NSCB-Desktop-iOS-unsigned.ipa | head -n 25
+          unzip -p dist-ipa/NSCB-Desktop-iOS-unsigned.ipa Payload/*.app/Info.plist > /tmp/Info.plist || true
+          plutil -p /tmp/Info.plist 2>/dev/null | head -n 40 || true
+          echo "--- codesign (expected: not signed) ---"
+          codesign -dv "Payload/NSCB Desktop.app" 2>&1 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nscb-desktop-ios-unsigned-ipa
+          path: dist-ipa/*.ipa
+          if-no-files-found: error
+
+      - name: Publish IPA as release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-unsigned-${{ github.run_number }}
+          name: NSCB Desktop iOS 未签名 IPA #${{ github.run_number }}
+          files: dist-ipa/*.ipa
+          body: |
+            NSCB Desktop 的 iOS 移植版（arm64 真机，未签名 IPA）。
+
+            - 构建：GitHub Actions `macos-14` + `tauri ios build --no-sign`
+            - 安装：Sideloadly / AltStore / iOS App Signer 等工具重签名后安装
+            - 语言：设置页可切换 中文 / English
+            - 文件：应用 Documents 目录在「文件」App 中可见，转换结果输出到 `NSCB` 文件夹

@@ -1,0 +1,44 @@
+{
+  "name": "nscb-desktop-ios",
+  "version": "2.7.3",
+  "description": "NSCB Desktop iOS port - Nintendo Switch file operations on iPhone/iPad",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "vendor:nscb": "node scripts/patch-nscb.mjs",
+    "dev:vite": "vite",
+    "build:vite": "vite build",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "test": "vitest run",
+    "ios:init": "tauri ios init --ci",
+    "ios:build": "tauri ios build --no-sign --ci --target aarch64-apple-ios"
+  },
+  "keywords": [
+    "nscb",
+    "switch",
+    "nsp",
+    "xci",
+    "ios"
+  ],
+  "license": "ISC",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.10.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.1.4",
+    "typescript": "5.9.3",
+    "vite": "7.3.1",
+    "vitest": "4.1.0"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.10.1",
+    "@tauri-apps/plugin-dialog": "2.6.0",
+    "@tauri-apps/plugin-fs": "2.4.5",
+    "@tauri-apps/plugin-opener": "2.5.3",
+    "react": "19.2.4",
+    "react-dom": "19.2.4"
+  }
+}

@@ -1,0 +1,21 @@
+# 生成物（由 scripts/bootstrap.mjs 从上游固定 commit 拉取）
+/.upstream/
+/.engine/
+/ui/
+/index.html
+/tsconfig.json
+/src-tauri/build.rs
+/src-tauri/icons/
+/src-tauri/src/main.rs
+/src-tauri/vendor/
+/src-tauri/Cargo.lock
+/src-tauri/gen/
+/src-tauri/target/
+
+# 依赖与产物
+/node_modules/
+/dist/
+/dist-ipa/
+/package-lock.json
+*.ipa
+.DS_Store
