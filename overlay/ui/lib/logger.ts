@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Runtime logging for the iOS build.
  *
  * Every entry is mirrored to `Documents/NSCB-logs/app.log` through the
@@ -138,4 +138,61 @@ export async function openLogPanel(): Promise<void> {
     });
 
     await load();
+}
+
+/**
+ * Shown by the boot watchdog when React produced no DOM at all. Collects the
+ * on-device log plus viewport details so the user can report the failure
+ * without a developer console.
+ */
+export async function showBlankScreenReport(): Promise<void> {
+    const root = document.getElementById('root');
+    const viewport = window.visualViewport;
+
+    let logText = '';
+    try {
+        logText = await invoke<string>('read_log', { maxLines: 400 });
+    } catch (error) {
+        logText = `读取日志失败 / failed to read log: ${stringify(error)}`;
+    }
+
+    const report = [
+        'NSCB Desktop iOS 诊断 / diagnostics',
+        `userAgent  : ${navigator.userAgent}`,
+        `innerSize  : ${window.innerWidth}x${window.innerHeight}`,
+        `visualView : ${viewport ? `${viewport.width}x${viewport.height}` : 'n/a'}`,
+        `docElement : ${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`,
+        `dpr        : ${window.devicePixelRatio}`,
+        `rootChildren: ${root ? root.children.length : -1}`,
+        `rootHtmlLen : ${root ? root.innerHTML.length : -1}`,
+        `bodyHtmlLen : ${document.body.innerHTML.length}`,
+        `appShell    : ${!!document.querySelector('.app-shell')}`,
+        `setupScreen : ${!!document.querySelector('.setup-screen')}`,
+        '',
+        '--- app.log (tail) ---',
+        logText,
+    ].join('\n');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'nscb-blank-report';
+    overlay.style.cssText = [
+        'position:fixed', 'inset:0', 'z-index:10080', 'background:rgba(4,7,11,.98)',
+        'display:flex', 'flex-direction:column', 'padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))',
+        'box-sizing:border-box', 'color:#e6edf3', 'font:13px/1.5 inherit',
+    ].join(';');
+    overlay.innerHTML = `
+        <div style="font-weight:600;margin-bottom:8px">主界面未能渲染 / UI did not render</div>
+        <div style="color:#8b949e;font-size:12px;margin-bottom:8px">
+            下面是启动日志与视口信息。请把这段内容反馈给开发者。
+        </div>
+        <pre style="flex:1;overflow:auto;margin:0;background:#0b0e14;border:1px solid #222b3a;border-radius:12px;padding:10px;
+            font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word"></pre>
+        <div style="display:flex;gap:8px;margin-top:8px">
+            <button data-act="reload" style="flex:1;padding:10px;border-radius:10px;border:1px solid #00d4aa;background:#00d4aa;color:#04120f;font-weight:600">重新加载 / Reload</button>
+            <button data-act="close" style="flex:1;padding:10px;border-radius:10px;border:1px solid #2d3646;background:#171c28;color:#e6edf3">关闭 / Close</button>
+        </div>`;
+    overlay.querySelector('pre')!.textContent = report;
+    overlay.querySelector('[data-act="reload"]')!.addEventListener('click', () => window.location.reload());
+    overlay.querySelector('[data-act="close"]')!.addEventListener('click', () => overlay.remove());
+    document.body.appendChild(overlay);
 }

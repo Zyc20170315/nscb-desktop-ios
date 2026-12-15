@@ -6,7 +6,7 @@ import './ios.css';
 import { prefetchEnvironment } from './lib/api';
 import { initI18n } from './lib/i18n';
 import { installFilesPage } from './lib/appFiles';
-import { installGlobalErrorLogging, installLogButton, log } from './lib/logger';
+import { installGlobalErrorLogging, installLogButton, log, showBlankScreenReport } from './lib/logger';
 import { ErrorBoundary } from './lib/ErrorBoundary';
 
 // iOS: resolve platform + sandbox paths before first paint so the synchronous
@@ -83,6 +83,18 @@ async function main(): Promise<void> {
         }
     };
     mountFilesNav();
+
+    // Watchdog: if React never produced DOM the user only sees a blank screen.
+    // Surface the log + viewport facts directly on screen instead.
+    window.setTimeout(() => {
+        const root = document.getElementById('root');
+        const children = root ? root.children.length : -1;
+        log('INFO', `watchdog: rootChildren=${children}`);
+        if (children <= 0) {
+            log('ERROR', 'watchdog: root empty after 6s, showing diagnostics');
+            void showBlankScreenReport();
+        }
+    }, 6000);
 }
 
 void main();

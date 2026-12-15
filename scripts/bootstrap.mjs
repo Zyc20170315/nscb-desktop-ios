@@ -216,6 +216,39 @@ function patchAppTsx() {
     log('APP', 'render loading=' + loading + ' tools=' + String(toolsDir) + ' keys=' + hasKeysState);`,
         );
     }
+
+    // 5) Mount only pages the user has visited. Mounting all 12 operation
+    //    pages at once (each with effects + listeners) froze the iOS WebView
+    //    right after setup finished. Visited pages stay mounted to keep state.
+    if (!source.includes('visitedPagesRef')) {
+        const mapRegex = /\{Object\.entries\(PAGES\)\.map\(\(\[id, PageComponent\]\) => \(\s*<div key=\{id\} style=\{\{ display: activePage === id \? 'block' : 'none' \}\}>\s*(?:<ErrorBoundary>)?\s*<PageComponent \/>\s*(?:<\/ErrorBoundary>)?\s*<\/div>\s*\)\)\}/;
+        if (!mapRegex.test(source)) {
+            throw new Error('ui/App.tsx: page map anchor not found');
+        }
+        source = source.replace(
+            mapRegex,
+            `{(() => {
+                    const visited = visitedPagesRef.current;
+                    visited.add(activePage);
+                    return Object.entries(PAGES)
+                        .filter(([id]) => visited.has(id))
+                        .map(([id, PageComponent]) => (
+                            <div key={id} style={{ display: activePage === id ? 'block' : 'none' }}>
+                                <ErrorBoundary><PageComponent /></ErrorBoundary>
+                            </div>
+                        ));
+                })()}`,
+        );
+    }
+
+    const refNeedle = "    const [appUpdate, setAppUpdate] = useState<{ tag: string; url: string } | null>(null);";
+    if (source.split(refNeedle).length - 1 === 1 && !source.includes('const visitedPagesRef')) {
+        source = source.replace(
+            refNeedle,
+            `${refNeedle}
+    const visitedPagesRef = useRef<Set<string>>(new Set(['compress']));`,
+        );
+    }
     if (source === before) {
         log('ui/App.tsx already patched');
         return;
