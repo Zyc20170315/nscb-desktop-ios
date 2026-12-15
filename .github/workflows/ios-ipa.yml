@@ -46,10 +46,10 @@ jobs:
           fi
 
       - name: Assemble source tree (upstream + overlay)
-        run: npm run bootstrap
+        run: node scripts/bootstrap.mjs
 
       - name: Vendor conversion engine
-        run: npm run vendor:nscb
+        run: node scripts/patch-nscb.mjs
 
       - name: Install npm dependencies
         run: npm install --no-audit --no-fund
