@@ -11,7 +11,7 @@ permissions:
 jobs:
   ipa:
     name: arm64 unsigned IPA (macOS runner)
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 120
     env:
       CI: true
