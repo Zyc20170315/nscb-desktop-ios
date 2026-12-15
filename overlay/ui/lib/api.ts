@@ -1,4 +1,5 @@
-import { open } from '@tauri-apps/plugin-dialog';
+﻿import { open } from '@tauri-apps/plugin-dialog';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { readDir, rename as fsRename } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -319,4 +320,30 @@ export async function listDir(dirPath: string): Promise<DirEntryInfo[]> {
 
 export async function renameFile(oldPath: string, newPath: string): Promise<void> {
     await fsRename(oldPath, newPath);
+}
+
+/**
+ * Desktop-only drag & drop is not available on iOS. Returning a no-op window
+ * keeps the shared page components mount-safe there.
+ */
+export interface DragDropEventLike {
+    payload: {
+        type: string;
+        paths: string[];
+    };
+}
+
+export function getDragWindow(): {
+    onDragDropEvent: (handler: (event: DragDropEventLike) => void) => Promise<() => void>;
+} {
+    if (cachedPlatform === 'ios') {
+        return {
+            onDragDropEvent: async () => () => {
+                /* no-op on iOS */
+            },
+        };
+    }
+    return getCurrentWebviewWindow() as unknown as {
+        onDragDropEvent: (handler: (event: DragDropEventLike) => void) => Promise<() => void>;
+    };
 }

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * Assemble the iOS source tree.
  *
@@ -80,17 +80,28 @@ async function main() {
     cpSync(overlay, root, { recursive: true, force: true });
     log('applied iOS overlay');
 
-    // A UTF-8 BOM makes Vite's JSON/PostCSS config loader and some Tauri tools fail.
-    for (const relative of [
-        'package.json',
-        'src-tauri/tauri.conf.json',
-        'src-tauri/capabilities/default.json',
-    ]) {
+    // A UTF-8 BOM makes Vite's JSON/PostCSS config loader, tsc and some Tauri
+    // tools fail, so strip it from every overlayed file.
+    walkFiles(overlay, (file) => {
+        const relative = path.relative(overlay, file);
         stripBom(path.join(root, relative));
-    }
+    });
 
     patchAppTsx();
+    patchIndexHtml();
     log('done');
+}
+
+function walkFiles(dir, callback) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            if (entry.name === 'node_modules' || entry.name === '.git') continue;
+            walkFiles(full, callback);
+        } else {
+            callback(full);
+        }
+    }
 }
 
 function stripBom(file) {
@@ -102,27 +113,79 @@ function stripBom(file) {
     }
 }
 
-/** Route the default output directory through the platform helper. */
+/** Platform hooks applied to the upstream React entry points. */
 function patchAppTsx() {
     const file = path.join(root, 'ui', 'App.tsx');
-    const original = readFileSync(file, 'utf8');
+    let source = readFileSync(file, 'utf8');
+    const before = source;
 
-    const needle = "setOutputDir(files.length > 0 ? getDirectory(files[0]) : '');";
-    const replacement = "setOutputDir(files.length > 0 ? api.iosOutputDir(getDirectory(files[0])) : '');";
-    const occurrences = original.split(needle).length - 1;
-
-    if (occurrences === 0 && original.includes(replacement)) {
-        log('App.tsx already patched');
-        return;
+    // 1) Route the default output directory through the platform helper.
+    const outNeedle = "setOutputDir(files.length > 0 ? getDirectory(files[0]) : '');";
+    const outReplacement = "setOutputDir(files.length > 0 ? api.iosOutputDir(getDirectory(files[0])) : '');";
+    const outCount = source.split(outNeedle).length - 1;
+    if (outCount > 0) {
+        if (outCount !== 2) {
+            throw new Error(`expected 2 output-directory hooks in ui/App.tsx, found ${outCount}`);
+        }
+        source = source.split(outNeedle).join(outReplacement);
     }
-    if (occurrences !== 2) {
-        throw new Error(
-            `expected 2 output-directory hooks in ui/App.tsx, found ${occurrences} - upstream layout changed`,
+
+    // 2) Drag & drop does not exist on iOS; use the platform-safe no-op window.
+    const importNeedle = "import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';\n";
+    if (source.includes(importNeedle)) {
+        source = source.replace(importNeedle, '');
+    }
+    const dragNeedle = 'const appWindow = getCurrentWebviewWindow();';
+    if (source.includes(dragNeedle)) {
+        source = source.replace(dragNeedle, 'const appWindow = api.getDragWindow();');
+    }
+
+    // 3) Isolate each page behind an error boundary: one broken page must not
+    //    blank the whole app (previously a crash in any DropZone killed it).
+    const apiImport = "import * as api from './lib/api';";
+    if (!source.includes("from './lib/ErrorBoundary'")) {
+        if (!source.includes(apiImport)) {
+            throw new Error('ui/App.tsx: api import anchor not found');
+        }
+        source = source.replace(apiImport, `${apiImport}\nimport { ErrorBoundary } from './lib/ErrorBoundary';`);
+    }
+
+    const pageOpen = '<PageComponent />';
+    if (source.split(pageOpen).length - 1 === 1) {
+        source = source.replace(pageOpen, '<ErrorBoundary><PageComponent /></ErrorBoundary>');
+    }
+    const settingsOpen = '<SettingsPage onBackendChanged={refreshBackendState} />';
+    if (source.split(settingsOpen).length - 1 === 1) {
+        source = source.replace(
+            settingsOpen,
+            '<ErrorBoundary><SettingsPage onBackendChanged={refreshBackendState} /></ErrorBoundary>',
         );
     }
 
-    writeFileSync(file, original.split(needle).join(replacement));
-    log('patched 2 output-directory hooks in ui/App.tsx');
+    if (source === before) {
+        log('ui/App.tsx already patched');
+        return;
+    }
+
+    writeFileSync(file, source);
+    log('patched ui/App.tsx (output dir, drag & drop, page error boundaries)');
 }
 
+/** Make the WebView use the full screen (fixes white bars on notched iPhones). */
+function patchIndexHtml() {
+    const file = path.join(root, 'index.html');
+    if (!existsSync(file)) return;
+    let source = readFileSync(file, 'utf8');
+    if (source.includes('viewport-fit=cover')) return;
+
+    const needle = 'content="width=device-width, initial-scale=1.0"';
+    if (!source.includes(needle)) {
+        log('index.html: viewport meta not recognised, skipping');
+        return;
+    }
+    source = source.replace(needle, 'content="width=device-width, initial-scale=1.0, viewport-fit=cover"');
+    source = source.replace('<html lang="en">', '<html lang="zh-CN">');
+    writeFileSync(file, source);
+    log('patched index.html (viewport-fit=cover)');
+}
 await main();

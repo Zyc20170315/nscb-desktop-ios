@@ -1,4 +1,4 @@
-use serde::Serialize;
+﻿use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
 #[cfg(target_os = "windows")]
@@ -44,6 +44,68 @@ fn normalize_file_url(value: String) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+
+// --- Runtime logging -------------------------------------------------------
+// Everything lands in Documents/NSCB-logs/app.log so a user can inspect what
+// happened on-device (the build is sideloaded, there is no Xcode console).
+
+static APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+fn logs_dir(app: &tauri::AppHandle) -> std::path::PathBuf {
+    let base = app
+        .path()
+        .document_dir()
+        .unwrap_or_else(|_| std::env::temp_dir());
+    let dir = base.join("NSCB-logs");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn log_path(app: &tauri::AppHandle) -> std::path::PathBuf {
+    logs_dir(app).join("app.log")
+}
+
+fn append_log(app: &tauri::AppHandle, level: &str, message: &str) {
+    use std::io::Write;
+
+    let path = log_path(app);
+    if let Ok(metadata) = std::fs::metadata(&path) {
+        if metadata.len() > 2 * 1024 * 1024 {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        let _ = writeln!(file, "[{}] {}", level, message);
+    }
+}
+
+fn log_app(level: &str, message: &str) {
+    if let Some(app) = APP_HANDLE.get() {
+        append_log(app, level, message);
+    }
+}
+
+#[tauri::command]
+fn log_event(timestamp: String, level: String, message: String) -> Result<(), String> {
+    if let Some(app) = APP_HANDLE.get() {
+        append_log(app, &level, &format!("{} {}", timestamp, message));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn read_log(max_lines: usize) -> Result<String, String> {
+    let app = APP_HANDLE.get().ok_or("app is not ready")?;
+    let text = std::fs::read_to_string(log_path(app)).unwrap_or_default();
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines.len().saturating_sub(max_lines);
+    Ok(lines[start..].join("\n"))
+}
 fn nscb_binary_name() -> &'static str {
     if cfg!(target_os = "windows") {
         "nscb_rust.exe"
@@ -144,8 +206,17 @@ fn import_keys(app: tauri::AppHandle, src_path: String) -> Result<(), String> {
 
     let dst_prod = tools_dir.join("prod.keys");
     let source = normalize_file_url(src_path);
-    std::fs::copy(&source, &dst_prod).map_err(|e| format!("Failed to copy prod.keys: {e}"))?;
-    Ok(())
+    log_app("KEYS", &format!("import_keys src={:?} dst={:?}", source, dst_prod));
+    match std::fs::copy(&source, &dst_prod) {
+        Ok(_) => {
+            log_app("KEYS", "import_keys ok");
+            Ok(())
+        }
+        Err(e) => {
+            log_app("KEYS", &format!("import_keys failed: {e}"));
+            Err(format!("Failed to copy prod.keys: {e}"))
+        }
+    }
 }
 
 #[tauri::command]
@@ -217,7 +288,9 @@ fn import_nscb_binary(app: tauri::AppHandle, src_path: String) -> Result<(), Str
 fn run_nscb(app: tauri::AppHandle, operation: String, args: Vec<String>) -> Result<(), String> {
     #[cfg(target_os = "ios")]
     {
-        return ios_backend::run(app, operation, args.into_iter().map(normalize_file_url).collect());
+        let args: Vec<String> = args.into_iter().map(normalize_file_url).collect();
+        log_app("OP", &format!("run_nscb op={} args={:?}", operation, args));
+        return ios_backend::run(app, operation, args);
     }
 
     #[cfg(not(target_os = "ios"))]
@@ -437,6 +510,7 @@ fn read_file_text(path: String) -> Result<String, String> {
 fn cancel_nscb() -> Result<(), String> {
     #[cfg(target_os = "ios")]
     {
+        log_app("OP", "cancel_nscb requested");
         ios_backend::cancel();
         return Ok(());
     }
@@ -620,7 +694,19 @@ fn get_platform() -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    std::panic::set_hook(Box::new(|info| {
+        let payload = format!("{info}");
+        log_app("PANIC", &payload);
+        eprintln!("panic: {payload}");
+    }));
+
     tauri::Builder::default()
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let _ = APP_HANDLE.set(handle.clone());
+            append_log(&handle, "INFO", "app started");
+            Ok(())
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
@@ -645,7 +731,9 @@ pub fn run() {
             path_exists,
             list_dir,
             copy_file,
-            remove_path
+            remove_path,
+            log_event,
+            read_log
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

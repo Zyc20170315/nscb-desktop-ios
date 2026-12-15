@@ -87,3 +87,17 @@ iOS 的文档选择器返回的是 `file://` **URL**（且带百分号转义）�
 
 - 侧边栏新增 **「文件 / Files」** 页：浏览应用沙盒、`导入文件`（系统选择器）、`新建文件夹`、`删除`、`导出`（系统保存面板，可存到「文件」App 或 iCloud）。
 - 转换输出默认写到 `Documents/NSCB`，首启动会同时生成 `Documents/README.txt` 说明。
+
+## 运行日志（真机排障）
+
+所有关键步骤与异常都会写入应用目录：`Documents/NSCB-logs/app.log`（超过 2 MB 自动重置）。
+
+- 记录内容：启动阶段、平台/路径解析、密钥导入（源/目标/结果）、每次引擎调用（操作名 + 参数）、取消请求、React 渲染异常、未捕获的 Promise、`console.error`、以及 Rust panic。
+- 查看方式：界面左下角常驻 **「日志 / Logs」** 按钮；「文件 / Files」页底部也有同样的入口。日志窗口可刷新、可滚动。
+- 某个页面崩溃时不再整屏空白：每个页面外挂了 ErrorBoundary，会显示错误信息与重试按钮。
+
+## iOS 全屏适配
+
+- `index.html` 的 viewport 自动补上 `viewport-fit=cover`；
+- `ios.css` 显式给 `html/body/#root` 设高度与深色背景，修复 WKWebView 未铺满导致的上下白条；
+- 窄屏（≤900px）布局切换为顶部横向导航，并处理安全区。

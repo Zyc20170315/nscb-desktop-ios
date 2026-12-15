@@ -1,4 +1,4 @@
-/**
+﻿/**
  * In-app file manager for iOS.
  *
  * The Files app only exposes an app's Documents folder when the build is
@@ -11,6 +11,7 @@
  */
 import { open, save } from '@tauri-apps/plugin-dialog';
 import * as api from './api';
+import { openLogPanel } from './logger';
 
 const STYLE_ID = 'nscb-files-style';
 
@@ -132,6 +133,7 @@ export async function openFilesPanel(startDir?: string): Promise<void> {
                 <button class="nscb-files-btn primary" data-act="import">导入文件 / Import</button>
                 <button class="nscb-files-btn" data-act="mkdir">新建文件夹 / New folder</button>
                 <button class="nscb-files-btn" data-act="nscb">打开输出目录 / Open NSCB</button>
+                <button class="nscb-files-btn" data-act="logs">运行日志 / Logs</button>
             </div>
         </div>`;
     document.body.appendChild(overlay);
@@ -286,6 +288,10 @@ export async function openFilesPanel(startDir?: string): Promise<void> {
             setStatus(`创建失败 / failed: ${String(error)}`);
         }
         void render();
+    });
+
+    (overlay.querySelector('[data-act="logs"]') as HTMLButtonElement).addEventListener('click', () => {
+        void openLogPanel();
     });
 
     (overlay.querySelector('[data-act="nscb"]') as HTMLButtonElement).addEventListener('click', () => {

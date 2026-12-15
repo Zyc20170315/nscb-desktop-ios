@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Interface localisation for NSCB Desktop (iOS + desktop).
  *
  * The app ships a Chinese UI next to the original English one. Instead of
@@ -399,6 +399,8 @@ const SKIP_SELECTOR = [
     '.nscb-files-name',
     '.nscb-files-path',
     '.nscb-files-status',
+    '#nscb-log-overlay',
+    '#nscb-log-button',
     'code',
     'pre',
     'textarea',
@@ -475,9 +477,14 @@ function retranslateAll(): void {
         }
         node.childNodes.forEach(restore);
     };
-    restore(document.body);
-    if (currentLang === 'zh') {
-        walk(document.body);
+    try {
+        restore(document.body);
+        if (currentLang === 'zh') {
+            walk(document.body);
+        }
+    } catch (error) {
+        // Translation must never take the app down.
+        console.error('[nscb][i18n] retranslateAll failed', error);
     }
 }
 
@@ -624,7 +631,7 @@ export async function initI18n(): Promise<void> {
 
     // React mounts asynchronously; re-run a couple of times to catch the
     // first paint (loading screen, setup page, sidebar, hidden pages).
-    for (const delay of [120, 400, 1200, 2500]) {
+    for (const delay of [150, 800]) {
         window.setTimeout(() => {
             retranslateAll();
             ensureLanguageSection();
