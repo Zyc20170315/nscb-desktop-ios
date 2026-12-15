@@ -1,4 +1,4 @@
-name: Build unsigned iOS IPA
+﻿name: Build unsigned iOS IPA
 
 on:
   workflow_dispatch:
@@ -64,7 +64,7 @@ jobs:
         run: node scripts/ios-icons.mjs
 
       - name: Build unsigned IPA
-        run: npx tauri ios build --no-sign --ci --target aarch64-apple-ios
+        run: npx tauri ios build --no-sign --ci --target aarch64
 
       - name: Collect and inspect IPA
         run: |
