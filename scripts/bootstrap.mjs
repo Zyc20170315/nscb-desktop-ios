@@ -162,6 +162,60 @@ function patchAppTsx() {
         );
     }
 
+
+    // 4) Logging hooks: a build that only logs "render scheduled" and then
+    //    shows a blank screen cannot be debugged, so instrument boot + render.
+    if (!source.includes("from './lib/logger'")) {
+        if (!source.includes(apiImport)) {
+            throw new Error('ui/App.tsx: api import anchor not found');
+        }
+        source = source.replace(apiImport, `${apiImport}\nimport { log } from './lib/logger';`);
+    }
+
+    const initNeedle = 'await runner.init();';
+    if (source.split(initNeedle).length - 1 === 1) {
+        source = source.replace(
+            initNeedle,
+            `log('APP', 'init: start');
+            await Promise.race([
+                runner.init().then(() => log('APP', 'init: runner ready')),
+                new Promise<void>((resolve) =>
+                    setTimeout(() => {
+                        log('APP', 'init: runner init timeout after 6s');
+                        resolve();
+                    }, 6000),
+                ),
+            ]);`,
+        );
+    }
+
+    const setupNeedle = 'applySetupState(await checkSetupState());';
+    if (source.split(setupNeedle).length - 1 === 1) {
+        source = source.replace(
+            setupNeedle,
+            `const setupState = await checkSetupState();
+            log('APP', 'init: setup ' + JSON.stringify(setupState));
+            applySetupState(setupState);`,
+        );
+    }
+
+    const loadingNeedle = '            setLoading(false);';
+    if (source.split(loadingNeedle).length - 1 === 1) {
+        source = source.replace(
+            loadingNeedle,
+            `            log('APP', 'init: loading -> false');
+            setLoading(false);`,
+        );
+    }
+
+    const renderNeedle = '    const [appUpdate, setAppUpdate] = useState<{ tag: string; url: string } | null>(null);';
+    if (source.split(renderNeedle).length - 1 === 1) {
+        source = source.replace(
+            renderNeedle,
+            `${renderNeedle}
+    log('APP', 'render loading=' + loading + ' tools=' + String(toolsDir) + ' keys=' + hasKeysState);`,
+        );
+    }
     if (source === before) {
         log('ui/App.tsx already patched');
         return;

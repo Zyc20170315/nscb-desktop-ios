@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    iOS / narrow-screen layout (iPhone, iPad split view)
    Loaded after App.css so it only overrides at narrow widths.
    ============================================================ */
@@ -146,15 +146,23 @@
    ============================================================ */
 html,
 body {
+  position: fixed;
+  inset: 0;
   height: 100%;
+  width: 100%;
   margin: 0;
+  padding: 0;
   background: var(--bg-primary);
   overflow: hidden;
   overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 
 #root {
+  position: absolute;
+  inset: 0;
   height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
   background: var(--bg-primary);
@@ -171,5 +179,15 @@ body {
   body,
   #root {
     height: 100dvh;
+  }
+}
+
+/* WKWebView may report a safe-area-inset viewport; large viewport units cover
+   the full screen including the areas behind the status bar / home indicator. */
+@supports (height: 100lvh) {
+  html,
+  body,
+  #root {
+    height: 100lvh;
   }
 }

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+﻿import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './App.css';
@@ -37,6 +37,33 @@ async function main(): Promise<void> {
         </StrictMode>
     );
     log('INFO', 'boot: React render scheduled');
+
+    // Diagnostic probes: the previous build logged "render scheduled" and then
+    // nothing, so record whether React actually produced DOM and how large the
+    // viewport really is (white bars => viewport smaller than the screen).
+    const probe = (tag: string): void => {
+        const root = document.getElementById('root');
+        const viewport = window.visualViewport;
+        log(
+            'DIAG',
+            `${tag} readyState=${document.readyState} inner=${window.innerWidth}x${window.innerHeight}` +
+                ` vv=${viewport ? `${viewport.width}x${viewport.height}` : 'n/a'}` +
+                ` docEl=${document.documentElement.clientWidth}x${document.documentElement.clientHeight}` +
+                ` dpr=${window.devicePixelRatio}` +
+                ` rootChildren=${root ? root.children.length : -1}` +
+                ` rootHtmlLength=${root ? root.innerHTML.length : -1}` +
+                ` bodyRect=${JSON.stringify(document.body.getBoundingClientRect())}` +
+                ` rootRect=${root ? JSON.stringify(root.getBoundingClientRect()) : 'n/a'}` +
+                ` bodyBg=${getComputedStyle(document.body).backgroundColor}` +
+                ` rootBg=${root ? getComputedStyle(root).backgroundColor : 'n/a'}` +
+                ` appShell=${!!document.querySelector('.app-shell')}` +
+                ` setupScreen=${!!document.querySelector('.setup-screen')}` +
+                ` bodyHtmlLength=${document.body.innerHTML.length}`,
+        );
+    };
+    window.setTimeout(() => probe('probe@300ms'), 300);
+    window.setTimeout(() => probe('probe@1500ms'), 1500);
+    window.setTimeout(() => probe('probe@5000ms'), 5000);
 
     void initI18n()
         .then(() => log('INFO', 'boot: i18n ready'))
